@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<title>Sticker Registratie</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  table { border-collapse: collapse; width: 100%; margin-top: 10px; }
+  th, td { border: 1px solid #ccc; padding: 5px; text-align: left; }
+  .answer-btn { padding: 5px 10px; border: none; color: white; font-weight: bold; border-radius: 4px; margin: 2px; cursor: pointer; }
+  .answer-btn.active { outline: 2px solid black; }
+</style>
+</head>
+<body>
+<h2>Sticker Registratie</h2>
+
+<input type="file" id="file-input" accept=".xlsx, .xls" />
+<button id="download-btn">Download Excel</button>
+
+<table id="data-table">
+  <thead>
+    <tr>
+      <th>Straat</th>
+      <th>Huisnummer</th>
+      <th>Appendix</th>
+      <th>Antwoord</th>
+    </tr>
+  </thead>
+  <tbody></tbody>
+</table>
+
+<script>
+let tableData = [];
+
+// Kleur en waardes
+const answers = [
+  { value: "NEE/NEE", color: "red", label: "NEE / NEE" },
+  { value: "NEE/JA", color: "orange", label: "NEE / JA" },
+  { value: "JA", color: "green", label: "JA" },
+  { value: "GEEN ST", color: "blue", label: "GEEN ST" },
+  { value: "GEEN BB", color: "lightgray", label: "GEEN BB" }
+];
+
+// Excel upload
+document.getElementById('file-input').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  const reader = new FileReader();
+  reader.onload = (evt) => {
+    const data = new Uint8Array(evt.target.result);
+    const workbook = XLSX.read(data, { type: 'array' });
+    const firstSheet = workbook.SheetNames[0];
+    tableData = XLSX.utils.sheet_to_json(workbook.Sheets[firstSheet], { defval: "" });
+    renderTable();
+  };
+  reader.readAsArrayBuffer(file);
+});
+
+function renderTable() {
+  const tbody = document.querySelector('#data-table tbody');
+  tbody.innerHTML = '';
+  tableData.forEach((row, rowIndex) => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${row.Straat || ""}</td>
+      <td>${row.Huisnummer || ""}</td>
+      <td>${row.Appendix || ""}</td>
+      <td class="answer-cell"></td>
+    `;
+    tbody.appendChild(tr);
+
+    // Knoppen in de cel
+    const cell = tr.querySelector('.answer-cell');
+    answers.forEach(ans => {
+      const btn = document.createElement('button');
+      btn.textContent = ans.label;
+      btn.className = 'answer-btn';
+      btn.style.backgroundColor = ans.color;
+      if (row.Antwoord === ans.value) btn.classList.add('active');
+
+      btn.addEventListener('click', () => {
+        row.Antwoord = ans.value;
+        // update knopstijl
+        cell.querySelectorAll('.answer-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+      });
+      cell.appendChild(btn);
+    });
+  });
+}
+
+// Download Excel
+document.getElementById('download-btn').addEventListener('click', () => {
+  const ws = XLSX.utils.json_to_sheet(tableData);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "StickerData");
+  XLSX.writeFile(wb, "sticker_data.xlsx");
+});
+</script>
+</body>
+</html>
